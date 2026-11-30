@@ -38,5 +38,10 @@ export const developerProfile = {
       value: 'facebook.com/niel.adrn',
       href: 'https://www.facebook.com/niel.adrn',
     },
+    {
+      label: 'Portfolio',
+      value: 'nieladrian.vercel.app',
+      href: 'https://nieladrian.vercel.app/',
+    },
   ],
 };

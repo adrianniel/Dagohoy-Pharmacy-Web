@@ -71,6 +71,7 @@ const supportActions: Record<string, string> = {
   Phone: 'Call',
   Email: 'Email',
   'Facebook / Messenger': 'Message',
+  Portfolio: 'Visit',
 };
 
 export function ContactSection() {
