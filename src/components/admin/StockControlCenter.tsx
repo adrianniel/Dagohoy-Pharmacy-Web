@@ -11,7 +11,14 @@ import {
   loadMovements,
 } from '../../data/operationsStore';
 import { syncAfterStockChange } from '../../data/serverSync';
-import { adjustStock, fillLotDetails, receiveStock, updateProduct } from '../../services/storeApi';
+import {
+  adjustStock,
+  fillLotDetails,
+  getSupplierPaymentDefaults,
+  receiveStock,
+  updateProduct,
+  type PaymentKind,
+} from '../../services/storeApi';
 import {
   PieceSaleFields,
   pieceSettingChanged,
@@ -961,6 +968,43 @@ function ReceiveForm({
   const [lot, setLot] = useState('');
   const [expiry, setExpiry] = useState('');
   const [reference, setReference] = useState('');
+  /** How this delivery is paid; filled in from the way this supplier was paid last time. */
+  const [payKind, setPayKind] = useState<PaymentKind>('cash');
+  const [termDays, setTermDays] = useState('30');
+  const [payDefaults, setPayDefaults] = useState<
+    Map<string, { kind: PaymentKind; termDays: number | null }>
+  >(new Map());
+  useEffect(() => {
+    getSupplierPaymentDefaults()
+      .then((rows) => {
+        const map = new Map(rows.map((row) => [row.supplier.toLowerCase(), row]));
+        setPayDefaults(map);
+        const first = map.get(supplier.trim().toLowerCase());
+        if (first) {
+          setPayKind(first.kind);
+          if (first.termDays) setTermDays(String(first.termDays));
+        }
+      })
+      .catch(() => {});
+    // Read once when the form opens; the supplier field then picks from it.
+  }, []);
+  function changeSupplier(next: string) {
+    setSupplier(next);
+    const known = payDefaults.get(next.trim().toLowerCase());
+    if (known) {
+      setPayKind(known.kind);
+      if (known.termDays) setTermDays(String(known.termDays));
+    }
+  }
+  const termValue = Number(termDays);
+  const dueText =
+    payKind === 'terms' && Number.isInteger(termValue) && termValue >= 1 && termValue <= 365
+      ? new Date(Date.now() + termValue * 86_400_000).toLocaleDateString('en-PH', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
+      : null;
   const picked = products.find((item) => item.barcode === barcode);
   const [pieces, setPieces] = useState<PieceSetting>(() => pieceSettingOf(picked));
   /** "Sold per": what one unit is; changing it renames the unit, the count stays. */
@@ -1025,6 +1069,18 @@ function ReceiveForm({
       showToast('That expiry date has passed. Check the box, or leave it blank.', 'error');
       return;
     }
+    if (payKind !== 'cash' && !hasCost) {
+      showToast('Type the cost per unit: the amount to pay the supplier comes from it.', 'error');
+      return;
+    }
+    if (payKind !== 'cash' && !supplier.trim()) {
+      showToast('Type the supplier: what is owed is kept per supplier.', 'error');
+      return;
+    }
+    if (payKind === 'terms' && !dueText) {
+      showToast('Type how many days to pay, from 1 to 365.', 'error');
+      return;
+    }
     const unitCost = hasCost ? Math.round(costValue * 100) / 100 : undefined;
     const newPrice = Math.round(sellingValue * 100) / 100;
     const priceChanged = hasSelling && Math.abs(newPrice - priceValue(product.price)) >= 0.005;
@@ -1053,6 +1109,8 @@ function ReceiveForm({
         supplier: supplier || undefined,
         reference: reference.trim() || undefined,
         sellingPrice: priceChanged ? newPrice : undefined,
+        paymentKind: payKind,
+        termDays: payKind === 'terms' ? termValue : undefined,
       });
       await syncAfterStockChange();
     } catch (caught) {
@@ -1080,6 +1138,12 @@ function ReceiveForm({
         unitCost !== undefined ? `Cost ${peso(unitCost)} each` : 'Cost not set yet',
         priceChanged ? `This batch sells at ${peso(newPrice)}` : '',
         noPrice ? 'No selling price yet: find it under Needs price' : '',
+        payKind === 'terms' && unitCost !== undefined
+          ? `Pay ${supplier.trim()} ${peso(qty * unitCost)} by ${dueText} (Suppliers › Pay later)`
+          : '',
+        payKind === 'consignment'
+          ? `Consignment: pay ${supplier.trim()} only for what sells (Suppliers › Consignment)`
+          : '',
         pieceFields.piecesPerUnit
           ? `Sold by ${(pieceFields.pieceName || 'piece').toLowerCase()} too: ${
               pieceFields.piecesPerUnit
@@ -1114,7 +1178,7 @@ function ReceiveForm({
           <input
             list="receive-suppliers"
             value={supplier}
-            onChange={(event) => setSupplier(event.target.value)}
+            onChange={(event) => changeSupplier(event.target.value)}
             placeholder={suppliers.length ? 'Pick or type the supplier' : 'Type the supplier name'}
           />
           <datalist id="receive-suppliers">
@@ -1199,6 +1263,77 @@ function ReceiveForm({
           />
         </label>
       </div>
+      <fieldset className="receive-pay">
+        <legend>How is this delivery paid?</legend>
+        <div className="receive-pay__options" role="radiogroup">
+          {(
+            [
+              ['cash', 'Paid on delivery', 'Paid in full when it arrived'],
+              ['terms', 'Pay later', 'Within a number of days'],
+              ['consignment', 'Consignment', 'Pay only what sells'],
+            ] as const
+          ).map(([kind, title, hint]) => (
+            <label key={kind} className={`receive-pay__option${payKind === kind ? ' is-on' : ''}`}>
+              <input
+                type="radio"
+                name="receive-pay"
+                checked={payKind === kind}
+                onChange={() => setPayKind(kind)}
+              />
+              <span>
+                <strong>{title}</strong>
+                <small>{hint}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        {payKind === 'terms' && (
+          <div className="receive-pay__terms">
+            {['30', '60'].map((days) => (
+              <button
+                key={days}
+                type="button"
+                className={`receive-pay__chip${termDays === days ? ' is-on' : ''}`}
+                onClick={() => setTermDays(days)}
+              >
+                {days} days
+              </button>
+            ))}
+            <label className="receive-pay__days">
+              Other
+              <input
+                inputMode="numeric"
+                value={termDays}
+                onChange={(event) => setTermDays(event.target.value.replace(/\D/g, '').slice(0, 3))}
+                aria-label="Days to pay"
+              />
+              days
+            </label>
+            <span className="receive-pay__due">
+              {dueText ? (
+                <>
+                  Pay by <b>{dueText}</b>
+                  {hasCost && qtyValue > 0 ? <> · {peso(qtyValue * costValue)}</> : null}
+                </>
+              ) : (
+                'Type 1 to 365 days'
+              )}
+            </span>
+          </div>
+        )}
+        {payKind === 'consignment' && (
+          <p className="receive-pay__note">
+            Pay the supplier only for what sells, each time they come back. Unsold stock stays on
+            the shelf until it sells or goes back to the supplier.
+          </p>
+        )}
+        {payKind !== 'cash' && (!hasCost || !supplier.trim()) && (
+          <p className="stock-index__warn">
+            Needs the supplier and the cost per {picked ? unitName : 'unit'}: the amount to pay is
+            worked out from them.
+          </p>
+        )}
+      </fieldset>
       {picked && !picked.unregistered && (
         <PieceSaleFields
           unit={unit}

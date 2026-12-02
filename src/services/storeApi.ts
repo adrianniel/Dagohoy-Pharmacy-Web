@@ -194,6 +194,9 @@ export const receiveStock = (input: {
   supplier?: string;
   reference?: string;
   sellingPrice?: number;
+  /** How the delivery is paid: on delivery (default), within termDays, or only what sells. */
+  paymentKind?: PaymentKind;
+  termDays?: number;
 }) =>
   apiRequest<{ batchId: number; onHand: number }>('/stock/receive', {
     method: 'POST',
@@ -454,3 +457,81 @@ export const submitBillingPayment = (reference: string) =>
     '/billing/payments',
     { method: 'POST', body: JSON.stringify({ reference }) },
   );
+
+/* Supplier payments: pay later (terms) and consignment deliveries, and what was paid. */
+
+export type PaymentKind = 'cash' | 'terms' | 'consignment';
+
+export type ApiPayable = {
+  id: number;
+  supplierId: number;
+  supplier: string;
+  reference: string | null;
+  receivedAt: string;
+  kind: 'terms' | 'consignment';
+  termDays: number | null;
+  dueDate: string | null;
+  daysSinceDelivery: number;
+  total: number;
+  owed: number;
+  paid: number;
+  balance: number;
+  status: 'paid' | 'open' | 'due-soon' | 'overdue';
+  lines: Array<{
+    product: string;
+    delivered: number;
+    sold: number;
+    returned: number;
+    unsold: number;
+    unitCost: number;
+    amount: number;
+  }>;
+};
+
+export type ApiPayables = {
+  payables: ApiPayable[];
+  /** Cash in the drawer of the open shift now; null when no shift is open. */
+  drawerCash: number | null;
+  summary: Record<'overdue' | 'dueSoon' | 'consignment', { count: number; amount: number }>;
+};
+
+export type ApiSupplierPayment = {
+  id: number;
+  purchaseId: number;
+  supplier: string;
+  reference: string | null;
+  amount: number;
+  source: 'drawer' | 'owner';
+  paidAt: string;
+  by: string | null;
+  note: string | null;
+  voidedAt: string | null;
+  voidReason: string | null;
+  voidedBy: string | null;
+};
+
+export const getPayables = () => apiRequest<ApiPayables>('/payables');
+
+export const getSupplierPaymentDefaults = () =>
+  apiRequest<Array<{ supplier: string; kind: PaymentKind; termDays: number | null }>>(
+    '/payables/supplier-defaults',
+  );
+
+export const listSupplierPayments = () => apiRequest<ApiSupplierPayment[]>('/payables/payments');
+
+export const paySupplier = (input: {
+  source: 'drawer' | 'owner';
+  payments: Array<{ purchaseId: number; amount: number }>;
+  addFunds?: number;
+  note?: string;
+}) =>
+  apiRequest<{ ids: number[] }>('/payables/payments', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+export const voidSupplierPayment = (id: number, reason: string) =>
+  apiRequest<void>(`/payables/payments/${id}/void`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });

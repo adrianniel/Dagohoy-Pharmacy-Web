@@ -18,6 +18,7 @@ import {
 } from '../../components/ExpiryInput';
 import { ProfitReport } from '../../components/admin/ProfitReport';
 import { StockValueReport } from '../../components/admin/StockValueReport';
+import { SupplierPayables, SupplierReminder } from '../../components/admin/SupplierPayables';
 import { StockControlCenter } from '../../components/admin/StockControlCenter';
 import { StatusBadge } from '../../components/cashier/StatusBadge';
 import { HourlyBars } from '../../components/HourlyBars';
@@ -46,6 +47,8 @@ import {
   registerProduct,
   receiveStock,
   adjustStock,
+  getPayables,
+  type ApiPayables,
 } from '../../services/storeApi';
 import {
   CATALOG_SYNCED,
@@ -59,7 +62,7 @@ import { getCurrentAccount } from '../../data/accountStore';
 import { StaffAccounts } from './StaffAccounts';
 
 type AdminSection = 'dashboard' | 'products' | 'suppliers' | 'reports' | 'staff' | 'settings';
-type SupplierTab = 'list' | 'archived' | 'add';
+type SupplierTab = 'list' | 'terms' | 'consignment' | 'payments' | 'archived' | 'add';
 type SettingsTab = 'details' | 'hours' | 'alerts' | 'gcash';
 
 /** One day in Settings › Opening hours (0 = Sunday … 6 = Saturday). */
@@ -175,6 +178,14 @@ export function AdminPage({ section }: { section: AdminSection }) {
     loadLocalList(SUPPLIER_KEY, suppliers),
   );
   const [supplierTab, setSupplierTab] = useState<SupplierTab>('list');
+  /** What is owed to suppliers, for the counts on the Suppliers tiles. */
+  const [owedSummary, setOwedSummary] = useState<ApiPayables['summary'] | null>(null);
+  useEffect(() => {
+    if (section !== 'suppliers') return;
+    getPayables()
+      .then((data) => setOwedSummary(data.summary))
+      .catch(() => {});
+  }, [section, supplierTab]);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('details');
   const { showToast, showSuccess } = useToast();
   const [pharmacySettings, setPharmacySettings] = useState<PharmacySettings>(() =>
@@ -315,6 +326,38 @@ export function AdminPage({ section }: { section: AdminSection }) {
       hint: 'Who supplies the stock',
       tone: 'forest',
       count: activeSuppliers.length,
+    },
+    {
+      key: 'terms',
+      icon: 'receipt',
+      title: 'Pay later',
+      hint: 'Deliveries still to pay',
+      tone: 'amber',
+      count: owedSummary
+        ? owedSummary.overdue.count + owedSummary.dueSoon.count || undefined
+        : undefined,
+      alert: Boolean(owedSummary?.overdue.count),
+      about:
+        'Deliveries to pay within 30, 60 or more days, by their due date. Pay from the drawer; if it is short, the owner adds the rest.',
+    },
+    {
+      key: 'consignment',
+      icon: 'return',
+      title: 'Consignment',
+      hint: 'Pay only what sells',
+      tone: 'teal',
+      count: owedSummary?.consignment.count || undefined,
+      about:
+        'Stock the supplier leaves to sell. When the supplier comes back, pay only what sold since the last visit; unsold stock stays on the shelf.',
+    },
+    {
+      key: 'payments',
+      icon: 'calendar',
+      title: 'Payments made',
+      hint: 'Who paid what, when',
+      tone: 'forest',
+      about:
+        'Every payment to a supplier, from the drawer or by the owner. A wrong one can be cancelled with a reason; it stays on record.',
     },
     {
       key: 'archived',
@@ -882,6 +925,21 @@ export function AdminPage({ section }: { section: AdminSection }) {
                   </span>
                 </div>
               </section>
+            </ControlPanel>
+          )}
+          {(supplierTab === 'terms' ||
+            supplierTab === 'consignment' ||
+            supplierTab === 'payments') && (
+            <ControlPanel
+              id="suppliers"
+              activeKey={supplierTab}
+              title={supplierItems.find((item) => item.key === supplierTab)?.title ?? 'Suppliers'}
+              about={supplierItems.find((item) => item.key === supplierTab)?.about}
+            >
+              <SupplierPayables
+                key={supplierTab}
+                mode={supplierTab === 'payments' ? 'history' : supplierTab}
+              />
             </ControlPanel>
           )}
           {supplierTab === 'add' && (
@@ -1998,6 +2056,7 @@ function AdminDashboard() {
           · Voided and no-charge sales are left out.
         </p>
       </header>
+      <SupplierReminder />
 
       {/* Small widgets: label, one number, a hint. The cents are dimmed so the pesos read first. */}
       <section className="overview-widgets" aria-label="Today and this month">

@@ -914,3 +914,251 @@
 .stock-index__action.receive-open {
   margin-bottom: 14px;
 }
+
+/* Receive stock: how the delivery is paid. */
+.receive-pay {
+  margin: 18px 0 6px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line, #d9e4dd);
+  border-radius: 12px;
+}
+.receive-pay legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.receive-pay__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.receive-pay__option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line, #d9e4dd);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.receive-pay__option.is-on {
+  border-color: #0b6e4f;
+  background: #eef6f1;
+}
+.receive-pay__option input {
+  margin-top: 4px;
+  min-height: 0;
+}
+.receive-pay__option span {
+  display: grid;
+  gap: 2px;
+}
+.receive-pay__option small {
+  color: #5d6f66;
+}
+.receive-pay__terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+.receive-pay__chip {
+  padding: 8px 14px;
+  border: 1.5px solid var(--line, #d9e4dd);
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.receive-pay__chip.is-on {
+  border-color: #0b6e4f;
+  background: #0b6e4f;
+  color: #fff;
+}
+.receive-pay__days {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.receive-pay__days input {
+  width: 72px;
+  min-height: 40px;
+  text-align: center;
+}
+.receive-pay__due {
+  color: #12352a;
+}
+.receive-pay__note {
+  margin: 10px 0 0;
+  color: #4b6358;
+}
+
+/* Suppliers: pay later, consignment and payments made. */
+.payables-total {
+  margin: 0 0 12px;
+}
+.payables-status {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #e8efe9;
+  color: #2f5a46;
+}
+.payables-status.is-overdue {
+  background: #f8c9c4;
+  color: #8a1c12;
+}
+.payables-status.is-due-soon {
+  background: #fde9a6;
+  color: #6b4e00;
+}
+.payables-note {
+  display: block;
+  color: #5d6f66;
+}
+.payables-table tr.is-voided td {
+  color: #8a968f;
+  text-decoration: line-through;
+}
+.payables-table tr.is-voided td:last-child {
+  text-decoration: none;
+}
+.consignment-list {
+  display: grid;
+  gap: 16px;
+}
+.consignment-card {
+  padding: 14px 16px;
+  border: 1px solid var(--line, #d9e4dd);
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+.consignment-card header,
+.consignment-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.consignment-card header div {
+  display: grid;
+}
+.consignment-card header small,
+.consignment-card__hint {
+  color: #5d6f66;
+}
+.consignment-table {
+  margin: 10px 0;
+}
+.consignment-card__hint {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+}
+.pay-supplier-modal {
+  display: grid;
+  gap: 12px;
+}
+.pay-supplier-modal__sub {
+  margin: 0;
+  color: #4b6358;
+}
+.pay-supplier-modal__funds {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff6dd;
+}
+
+/* Owner dashboard: supplier payments coming due. */
+.supplier-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #f2d27a;
+  border-radius: 12px;
+  background: #fff8e3;
+}
+.supplier-reminder.is-overdue {
+  border-color: #eba59d;
+  background: #fdeceb;
+}
+.supplier-reminder a {
+  margin-left: auto;
+  font-weight: 700;
+  color: #0b6e4f;
+}
+
+/* The form styles above make every label a stacked uppercase field and every input full width:
+   the payment choices are radio cards and chips, so they undo that here. */
+.stock-index__form .receive-pay__option,
+.pay-supplier-modal .receive-pay__option,
+.cashier-shell.is-themed .pos-payment-modal .receive-pay__option {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.95rem;
+  color: #12352a;
+}
+.cashier-shell .receive-pay__option input[type='radio'],
+.cashier-shell.is-themed .pos-payment-modal .receive-pay__option input[type='radio'],
+.stock-index__form .receive-pay__option input[type='radio'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 3px 0 0;
+  padding: 0;
+  accent-color: #0b6e4f;
+}
+.stock-index__form .receive-pay__option strong {
+  font-size: 0.98rem;
+}
+.stock-index__form .receive-pay__option small {
+  font-size: 0.85rem;
+  text-transform: none;
+  font-weight: 500;
+}
+.stock-index__form .receive-pay__days {
+  flex-direction: row;
+  align-items: center;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.95rem;
+}
+.cashier-shell.is-themed .pos-payment-modal .receive-pay__days input,
+.stock-index__form .receive-pay__days input {
+  width: 76px;
+  min-height: 40px;
+}
+.stock-index__form .receive-pay__chip,
+.pay-supplier-modal .receive-pay__chip {
+  color: #12352a;
+  background: #fff;
+  min-height: 40px;
+}
+.stock-index__form .receive-pay__chip.is-on,
+.pay-supplier-modal .receive-pay__chip.is-on {
+  color: #fff;
+  background: #0b6e4f;
+}
+/* Native radios draw dark inside on a dark-themed computer; these cards are always light. */
+.receive-pay,
+.pay-supplier-modal .receive-pay__options {
+  color-scheme: light;
+}
+/* A consignment card keeps inside its panel; its table scrolls sideways on a narrow screen. */
+.consignment-card {
+  min-width: 0;
+  overflow-x: auto;
+}
+.consignment-table {
+  width: 100%;
+}
