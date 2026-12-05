@@ -67,11 +67,7 @@ export type SearchHit<T> = { product: T; score: number; allWords: boolean };
  * Products that match the search, best first. A product needs at least one typed word of
  * 2+ letters (or a number) to match; one-letter words only count when they are all you typed.
  */
-export function rankProducts<T extends Searchable>(
-  products: T[],
-  query: string,
-  withBarcode = true,
-): SearchHit<T>[] {
+export function rankProducts<T extends Searchable>(products: T[], query: string): SearchHit<T>[] {
   const typed = searchWords(query);
   if (!typed.length) return [];
   const useful =
@@ -80,7 +76,7 @@ export function rankProducts<T extends Searchable>(
   const digits = query.replace(/\s/g, '');
   const hits: SearchHit<T>[] = [];
   for (const product of products) {
-    if (withBarcode && /^\d{3,}$/.test(digits) && product.barcode.includes(digits)) {
+    if (/^\d{3,}$/.test(digits) && product.barcode.includes(digits)) {
       hits.push({ product, score: 100 + (product.barcode === digits ? 10 : 0), allWords: true });
       continue;
     }

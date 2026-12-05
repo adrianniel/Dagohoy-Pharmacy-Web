@@ -4644,20 +4644,6 @@
   }
 }
 
-/* Sales Counter: the scanner is off while the subscription is unpaid past the allowance. */
-.pos-scanner-sign.is-off {
-  border-color: #f2c4bb;
-  background: #fdeeea;
-  color: #a2372c;
-  animation: none;
-}
-
-.pos-scanner-sign.is-off .pos-scanner-sign__dot {
-  background: #c0392b;
-  animation: none;
-  box-shadow: none;
-}
-
 .subscription-page {
   display: block;
 }

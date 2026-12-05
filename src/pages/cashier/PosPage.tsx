@@ -12,9 +12,8 @@ import {
 import { CATALOG_SYNCED, syncAfterSale } from '../../data/serverSync';
 import { initialBatches, loadBatches } from '../../data/operationsStore';
 import { batchChoices, lineAmount, nextUnitPrice, priceParts } from '../../data/batchPricing';
-import type { InventoryBatch } from '../../data/operationsStore';
+import { receivedNote, type InventoryBatch } from '../../data/operationsStore';
 import { createSale, voidSale, type ApiSale, type NewSale } from '../../services/storeApi';
-import { SCANNER_OFF_MESSAGE, useScannerOff } from '../../services/useBilling';
 import { getSession, STORE_STATUS_CHANGE_EVENT } from '../../data/registerSession';
 
 type CatalogProduct = ReturnType<typeof getInventory>[number];
@@ -81,7 +80,7 @@ function batchRow(product: CatalogProduct, batch: InventoryBatch): PieceRow {
     needsPrice: price === undefined || undefined,
     stock: batch.stock,
     batchId: Number(batch.id),
-    batchNote: `Batch ${batch.lot} · expires ${expiry}`,
+    batchNote: `Batch ${batch.lot} · expires ${expiry}${receivedNote(batch)}`,
   };
 }
 
@@ -366,17 +365,11 @@ export function CashierPosPage() {
   const discount = Math.min(discountTyped, subtotal);
   const discountTooBig = discountTyped > subtotal && subtotal > 0;
   const totalDue = subtotal - discount;
-  // The subscription is 7+ days late: the barcode scanner is off until it is paid. Selling goes
-  // on by product name. It comes back by itself once a payment is sent.
-  const scannerOff = useScannerOff();
 
   // The list follows a step behind fast typing, so letters never wait for the search of
   // 1000+ products (on a slow counter computer).
   const searchQuery = useDeferredValue(query);
-  const searchHits = useMemo(
-    () => rankProducts(products, searchQuery, !scannerOff),
-    [products, searchQuery, scannerOff],
-  );
+  const searchHits = useMemo(() => rankProducts(products, searchQuery), [products, searchQuery]);
   // A product also sold by piece shows a "(per piece)" row right under it. A product whose
   // batches sell at different prices shows one row per batch instead, to pick from.
   const filteredProducts = useMemo(
@@ -428,11 +421,11 @@ export function CashierPosPage() {
   /** Enter in the search: add the scanned product, or the only match of a typed name. */
   function scanOrPick(code: string) {
     if (!code) return;
-    const exact = scannerOff ? undefined : products.find((product) => product.barcode === code);
+    const exact = products.find((product) => product.barcode === code);
     // Ranked again from what was typed: the shown list may still be a step behind.
-    const pick = exact ?? clearBest(rankProducts(products, code, !scannerOff));
+    const pick = exact ?? clearBest(rankProducts(products, code));
     if (!pick) {
-      if (!filteredProducts.length && !priceCheck && !scannerOff && /^\d{8,14}$/.test(code)) {
+      if (!filteredProducts.length && !priceCheck && /^\d{8,14}$/.test(code)) {
         setQuery('');
         setNewScan(code);
         return;
@@ -480,10 +473,6 @@ export function CashierPosPage() {
   onScan.current = (code) => {
     // A scan on the "done" screen closes it and starts the next customer's sale.
     if (completedSale) closePayment();
-    if (scannerOff) {
-      showToast(SCANNER_OFF_MESSAGE, 'error');
-      return;
-    }
     const product = products.find((item) => item.barcode === code);
     if (!product) {
       if (priceCheck) {
@@ -936,25 +925,12 @@ export function CashierPosPage() {
                   event.preventDefault();
                   scanOrPick(typed);
                 }}
-                placeholder={
-                  scannerOff
-                    ? 'Scanner off: type the product name'
-                    : 'Scanner not working? Type the product name or barcode'
-                }
+                placeholder="Scanner not working? Type the product name or barcode"
                 aria-label="Search a product by name or barcode"
                 autoComplete="off"
                 autoFocus
               />
-              {scannerOff ? (
-                <span
-                  className="pos-scanner-sign is-off"
-                  role="status"
-                  title="The barcode scanner is off until the subscription is paid"
-                >
-                  <span className="pos-scanner-sign__dot" aria-hidden="true" />
-                  Scanner off
-                </span>
-              ) : priceCheck ? (
+              {priceCheck ? (
                 <span className="pos-scanner-sign is-check" role="status">
                   <span className="pos-scanner-sign__dot" aria-hidden="true" />
                   Checking prices

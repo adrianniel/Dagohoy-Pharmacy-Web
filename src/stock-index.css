@@ -361,6 +361,14 @@
   color: #141414;
 }
 
+/* The date received under a batch number: tells apart batches with the same number. */
+.stock-index__mono small {
+  display: block;
+  font-size: 0.78em;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
 .stock-index__mono {
   font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-size: 0.85rem;

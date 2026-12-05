@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { InventoryBatch } from '../../data/operationsStore';
+import { receivedNote, type InventoryBatch } from '../../data/operationsStore';
 import { setLotPrices } from '../../services/storeApi';
 import { useToast } from '../toast';
 
@@ -112,6 +112,7 @@ export function ProductBatches({
                   <strong>{lotName(batch.lot)}</strong>
                   <small>
                     {batch.stock} on hand · {shortDate(batch.expiry)}
+                    {receivedNote(batch)}
                     {batch.supplier ? ` · ${batch.supplier}` : ''}
                   </small>
                 </span>

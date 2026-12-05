@@ -25,7 +25,7 @@ import { HourlyBars } from '../../components/HourlyBars';
 import { formatHour, hourRange } from '../../components/hours';
 import { ScanInput } from '../../components/ScanInput';
 import { cleanBatch } from '../../data/batchCode';
-import { notifyBillingChanged, useBilling, useScannerOff } from '../../services/useBilling';
+import { notifyBillingChanged, useBilling } from '../../services/useBilling';
 import { useToast } from '../../components/toast';
 import {
   getInventory,
@@ -224,8 +224,6 @@ export function AdminPage({ section }: { section: AdminSection }) {
     null,
   );
   const isAdmin = getCurrentAccount()?.role === 'ADMIN';
-  // Subscription unpaid past the allowance: search matches names only, not barcodes.
-  const scannerOff = useScannerOff();
 
   /** Reloads products, lots and movements from the server after a bulk change. */
   async function reloadCatalog() {
@@ -285,7 +283,7 @@ export function AdminPage({ section }: { section: AdminSection }) {
   const filteredProducts = products.filter(
     (product) =>
       (listView === 'needs-cost' ? needsCost(product) : viewOf(product) === listView) &&
-      `${product.product} ${product.detail} ${scannerOff ? '' : product.barcode}`
+      `${product.product} ${product.detail} ${product.barcode}`
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
@@ -1350,7 +1348,7 @@ function InventoryForm({
       } else if (result.status === 'paused') {
         setLookupState('missing');
         setLookupNote(
-          'Barcode lookup service is paused: the monthly subscription is not paid. Type the details in, and pay it in Subscription.',
+          'Auto-fill is paused: the Scanner API subscription is not paid. Type the details in, or pay it in Subscription.',
         );
       } else {
         setLookupState('missing');

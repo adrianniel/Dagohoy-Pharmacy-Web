@@ -41,6 +41,19 @@ export type InventoryBatch = {
   supplier?: string;
 };
 
+/**
+ * " · received Dec 5, 2026": the same batch number can come in more than one delivery, and the
+ * date received tells those batches apart.
+ */
+export const receivedNote = (batch: Pick<InventoryBatch, 'receivedAt'>) =>
+  batch.receivedAt
+    ? ` · received ${new Date(batch.receivedAt).toLocaleDateString('en-PH', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })}`
+    : '';
+
 const MOVEMENTS_KEY = 'dagohoy_demo_stock_movements';
 const ORDERS_KEY = 'dagohoy_demo_purchase_orders';
 const BATCHES_KEY = 'dagohoy_demo_inventory_batches';

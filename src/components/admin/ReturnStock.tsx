@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getInventory } from '../../data/inventoryStore';
-import type { InventoryBatch, StockMovement } from '../../data/operationsStore';
+import { receivedNote, type InventoryBatch, type StockMovement } from '../../data/operationsStore';
 import { syncAfterStockChange } from '../../data/serverSync';
 import { readStore } from '../../data/storeInfo';
 import { downloadPdf } from '../../lib/pdf';
@@ -259,6 +259,7 @@ export function ReturnStock({
                     </td>
                     <td className="stock-index__mono">
                       <strong>{batch.lot}</strong>
+                      <small>{receivedNote(batch).replace(' · ', ' ')}</small>
                     </td>
                     <td>
                       <strong>{batch.product}</strong>
@@ -313,7 +314,8 @@ export function ReturnStock({
                   <option value="">Any (expiring first)</option>
                   {productBatches.map((batch) => (
                     <option key={batch.id} value={batch.id}>
-                      {batch.lot} · exp {shortDate(batch.expiry)} · {batch.stock} on shelf
+                      {batch.lot} · exp {shortDate(batch.expiry)}
+                      {receivedNote(batch)} · {batch.stock} on shelf
                     </option>
                   ))}
                 </select>

@@ -9,6 +9,7 @@ import {
   initialBatches,
   loadBatches,
   loadMovements,
+  receivedNote,
 } from '../../data/operationsStore';
 import { syncAfterStockChange } from '../../data/serverSync';
 import {
@@ -577,7 +578,10 @@ export function StockControlCenter({
                         <td>
                           <strong>{lot.product}</strong>
                         </td>
-                        <td className="stock-index__mono">{lot.lot}</td>
+                        <td className="stock-index__mono">
+                          {lot.lot}
+                          <small>{receivedNote(lot).replace(' · ', ' ')}</small>
+                        </td>
                         <td>{shortDate(lot.expiry)}</td>
                         <td>
                           <span
@@ -659,6 +663,7 @@ export function StockControlCenter({
                         <tr key={lot.id}>
                           <td className="stock-index__mono">
                             <strong>{lot.lot}</strong>
+                            <small>{receivedNote(lot).replace(' · ', ' ')}</small>
                           </td>
                           <td>
                             <strong>{lot.product}</strong>
@@ -1540,7 +1545,8 @@ export function StockWriteOffForm({
             </option>
             {productBatches.map((item) => (
               <option value={item.id} key={item.id}>
-                {item.lot} · expires {shortDate(item.expiry)} · {item.stock} in lot
+                {item.lot} · expires {shortDate(item.expiry)}
+                {receivedNote(item)} · {item.stock} in lot
               </option>
             ))}
           </select>

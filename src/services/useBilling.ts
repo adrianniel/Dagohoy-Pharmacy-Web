@@ -57,14 +57,3 @@ export function useBilling(): ApiBilling | null {
   }, []);
   return billing;
 }
-
-/**
- * True while the subscription is unpaid past its 7-day allowance: every barcode function is off
- * (scanning, barcode search, filling in new products). Searching by name still works.
- */
-export function useScannerOff(): boolean {
-  return useBilling()?.lookupActive === false;
-}
-
-export const SCANNER_OFF_MESSAGE =
-  'Barcode scanner is off: the subscription is not paid. Search by product name instead.';

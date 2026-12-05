@@ -6,12 +6,14 @@ import { getBilling, submitBillingPayment, type ApiBilling } from '../../service
 import { ErrorState } from '../ErrorState';
 import { LoadingState } from '../LoadingState';
 import { useToast } from '../toast';
+import { developerProfile } from '../landing/content';
 
 /*
- * The owner's monthly subscription: barcode lookup service and system maintenance, one fixed
+ * The owner's monthly Scanner API subscription: it only pays for auto-filling a new product's
+ * details when it is scanned. Scanning, searching and selling always work, paid or not. One fixed
  * fee due on the same day each month (the server's due day, e.g. the 13th). Each GCash payment
  * pays one month (the oldest unpaid one). It opens 3 days before the due day; 7 days after it an
- * unpaid month pauses the barcode lookup service.
+ * unpaid month pauses the auto-fill.
  */
 
 /** 1st, 2nd, 3rd, 13th, 21st… */
@@ -44,7 +46,7 @@ const STATUS: Record<ApiBilling['status'], { label: string; tone: string }> = {
   pending: { label: 'Waiting for confirmation', tone: 'wait' },
   upcoming: { label: 'Due soon', tone: 'due' },
   due: { label: 'Due now', tone: 'due' },
-  overdue: { label: 'Overdue: lookup paused', tone: 'late' },
+  overdue: { label: 'Overdue: auto-fill paused', tone: 'late' },
 };
 const PAYMENT_STATUS = { pending: 'Waiting', confirmed: 'Confirmed', rejected: 'Not found' };
 
@@ -92,7 +94,7 @@ export function SubscriptionPanel() {
     <div className="subscription">
       <section className={`subscription__plan is-${status.tone}`}>
         <div>
-          <p>Barcode lookup service & system maintenance</p>
+          <p>Scanner API: auto-fill details for new products</p>
           <strong>
             {money(billing.fee)} <small>/ month · due every {ordinal(billing.dueDay ?? 1)}</small>
           </strong>
@@ -106,6 +108,28 @@ export function SubscriptionPanel() {
           )}
         </div>
         <em>{status.label}</em>
+      </section>
+
+      <section className="subscription__history">
+        <h4>What the subscription covers</h4>
+        <p className="register-empty">
+          Scanning barcodes, searching and selling always work, paid or not. The subscription only
+          pays for the Scanner API: when you scan a new product, its name and details are filled in
+          by themselves. If it is not paid, you type those details in yourself.
+        </p>
+        <p className="register-empty">
+          To end the Scanner API subscription (auto-fill details for new products), let the
+          developer know: {developerProfile.name},{' '}
+          {developerProfile.contacts
+            .filter((contact) => contact.label === 'Phone' || contact.label === 'Email')
+            .map((contact, index) => (
+              <span key={contact.label}>
+                {index > 0 && ' or '}
+                <a href={contact.href}>{contact.value}</a>
+              </span>
+            ))}
+          .
+        </p>
       </section>
 
       {billing.status === 'trial' && <FreeScans billing={billing} />}
@@ -200,7 +224,7 @@ export function SubscriptionPanel() {
 
 /**
  * The reminder at the top of every page, for the owner and the cashier: 3 days before the due day,
- * while due (with the last day before the pause), and once the barcode lookup service is paused.
+ * while due (with the last day before the pause), and once the auto-fill for new products is paused.
  */
 export function SubscriptionNotice() {
   const billing = useBilling();
@@ -221,8 +245,8 @@ export function SubscriptionNotice() {
             {scans.left} of {scans.total} free scans left
           </strong>
           <span>
-            When the free scans run out, the {money(billing.fee)} monthly subscription for the
-            barcode lookup service and system maintenance starts.
+            When the free scans run out, the {money(billing.fee)} monthly Scanner API subscription
+            (auto-fill details for new products) starts.
           </span>
         </p>
         {pathname !== '/admin/subscription' && <Link to="/admin/subscription">See plan</Link>}
@@ -245,21 +269,21 @@ export function SubscriptionNotice() {
   if (billing.status === 'upcoming') {
     text = `Reminder: the ${fee} subscription for ${monthName(oldest)} is due on ${dayName(
       billing.dueDate ?? `${oldest}-01`,
-    )}. Pay early to keep the barcode lookup service running.`;
+    )}. Pay early to keep new products filling in by themselves when scanned.`;
   } else if (billing.status === 'due') {
     tone = 'is-due';
     title = ranOutNow ? `Your ${scans.total} free scans are used up` : 'Subscription due now';
     text =
-      (ranOutNow ? `Pay ${fee} to keep scanning. ` : '') +
+      (ranOutNow ? `Pay ${fee} to keep auto-fill for new products. ` : '') +
       `The ${fee} subscription for ${monthName(oldest)} is due. Pay by ${lastDay(
         billing.pauseDate ?? '',
-      )}: the barcode lookup service pauses on ${dayName(billing.pauseDate ?? '')}.${several}`;
+      )}: auto-fill for new products pauses on ${dayName(billing.pauseDate ?? '')}. Scanning and selling still work.${several}`;
   } else {
     tone = 'is-late';
-    title = 'Barcode scanner is off';
+    title = 'Auto-fill for new products is paused';
     text = `The subscription for ${monthName(
       oldest,
-    )} is not paid, so the barcode lookup service is paused. Type product names at the Sales Counter until it is paid.${several}`;
+    )} is not paid, so scanning a new product no longer fills in its details: type them in yourself. Scanning, searching and selling still work.${several}`;
   }
   return (
     <div className={`subscription-notice ${tone}`} role={tone === 'is-late' ? 'alert' : 'status'}>
@@ -295,8 +319,8 @@ function FreeScans({ billing }: { billing: ApiBilling }) {
           {left} <small>of {total} free scans left</small>
         </strong>
         <span>
-          Each new product scanned uses one free scan. When they run out, the monthly subscription
-          starts.
+          Each new product filled in by itself after a scan uses one free scan. When they run out,
+          the monthly subscription starts.
         </span>
       </div>
       <div
