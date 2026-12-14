@@ -10,21 +10,11 @@ import { developerProfile } from '../landing/content';
 
 /*
  * The owner's monthly Scanner API subscription: it only pays for auto-filling a new product's
- * details when it is scanned. Scanning, searching and selling always work, paid or not. One fixed
- * fee due on the same day each month (the server's due day, e.g. the 13th). Each GCash payment
- * pays one month (the oldest unpaid one). It opens 3 days before the due day; 7 days after it an
- * unpaid month pauses the auto-fill.
+ * details when it is scanned. Scanning, searching and selling always work, paid or not. Each
+ * GCash payment covers one month from its due date, or from the day it was sent when late (so
+ * the next due date moves too). It opens 3 days before the due date; 7 days after it an unpaid
+ * month pauses the auto-fill.
  */
-
-/** 1st, 2nd, 3rd, 13th, 21st… */
-const ordinal = (day: number) => {
-  const tens = day % 100;
-  const suffix =
-    tens >= 11 && tens <= 13
-      ? 'th'
-      : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[day % 10] ?? 'th');
-  return `${day}${suffix}`;
-};
 
 const money = (amount: number) =>
   new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(amount);
@@ -32,6 +22,23 @@ const monthName = (month: string) =>
   new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
 const dayName = (day: string) =>
   new Date(`${day}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', day: 'numeric' });
+/** "December 14, 2026" */
+const fullDay = (day: string) =>
+  new Date(`${day}T00:00:00`).toLocaleDateString('en-PH', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+/** "Dec 14 – Jan 14, 2027": the month a payment covers. */
+const period = (start: string, end: string) =>
+  `${new Date(`${start}T00:00:00`).toLocaleDateString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+  })} – ${new Date(`${end}T00:00:00`).toLocaleDateString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })}`;
 /** The last day before the pause: "pay by" this day. */
 const lastDay = (pauseDate: string) => {
   const day = new Date(`${pauseDate}T00:00:00`);
@@ -73,9 +80,9 @@ export function SubscriptionPanel() {
     event.preventDefault();
     setSaving(true);
     try {
-      const sent = await submitBillingPayment(reference);
+      await submitBillingPayment(reference);
       setReference('');
-      showToast(`Payment for ${monthName(sent.firstMonth)} sent for checking.`);
+      showToast('Payment sent for checking.');
       notifyBillingChanged();
       load();
     } catch (error) {
@@ -89,47 +96,46 @@ export function SubscriptionPanel() {
   if (!billing) return <LoadingState label="Loading the subscription…" />;
 
   const status = STATUS[billing.status];
-  const [paying, ...after] = billing.unpaidMonths;
+  const [paying] = billing.unpaidMonths;
   return (
     <div className="subscription">
       <section className={`subscription__plan is-${status.tone}`}>
         <div>
           <p>Scanner API: auto-fill details for new products</p>
           <strong>
-            {money(billing.fee)} <small>/ month · due every {ordinal(billing.dueDay ?? 1)}</small>
+            {money(billing.fee)}{' '}
+            <small>/ month{billing.dueDate ? ` · next due ${fullDay(billing.dueDate)}` : ''}</small>
           </strong>
-          {billing.paidThrough && <span>Paid through {monthName(billing.paidThrough)}.</span>}
-          {billing.status === 'not_started' && billing.startMonth && (
-            <span>
-              First payment: {money(billing.fee)} due on{' '}
-              {dayName(`${billing.startMonth}-${String(billing.dueDay ?? 1).padStart(2, '0')}`)},{' '}
-              {billing.startMonth.slice(0, 4)}.
-            </span>
-          )}
+          {billing.paidUntil && <span>Paid until {fullDay(billing.paidUntil)}.</span>}
         </div>
         <em>{status.label}</em>
       </section>
 
-      <section className="subscription__history">
+      <section className="subscription__about" aria-label="What the subscription covers">
         <h4>What the subscription covers</h4>
-        <p className="register-empty">
-          Scanning barcodes, searching and selling always work, paid or not. The subscription only
-          pays for the Scanner API: when you scan a new product, its name and details are filled in
-          by themselves. If it is not paid, you type those details in yourself.
-        </p>
-        <p className="register-empty">
-          To end the Scanner API subscription (auto-fill details for new products), let the
-          developer know: {developerProfile.name},{' '}
-          {developerProfile.contacts
-            .filter((contact) => contact.label === 'Phone' || contact.label === 'Email')
-            .map((contact, index) => (
-              <span key={contact.label}>
-                {index > 0 && ' or '}
-                <a href={contact.href}>{contact.value}</a>
-              </span>
-            ))}
-          .
-        </p>
+        <ul>
+          <li className="is-free">
+            <b>Always free:</b> scanning barcodes, searching and selling, paid or not.
+          </li>
+          <li className="is-paid">
+            <b>The subscription:</b> when you scan a new product, its name and details fill in by
+            themselves (Scanner API).
+          </li>
+          <li className="is-off">
+            <b>Not paid:</b> only the auto-fill pauses. You type a new product's details yourself.
+          </li>
+          <li className="is-end">
+            <b>To end it:</b> tell the developer, {developerProfile.name}:{' '}
+            {developerProfile.contacts
+              .filter((contact) => contact.label === 'Phone' || contact.label === 'Email')
+              .map((contact, index) => (
+                <span key={contact.label}>
+                  {index > 0 && ' · '}
+                  <a href={contact.href}>{contact.value}</a>
+                </span>
+              ))}
+          </li>
+        </ul>
       </section>
 
       {billing.status === 'trial' && <FreeScans billing={billing} />}
@@ -147,14 +153,10 @@ export function SubscriptionPanel() {
           <form onSubmit={(event) => void pay(event)}>
             <p className="subscription__due">
               Pay now: <b>{money(billing.fee)}</b>
-              <small>For {monthName(paying)}</small>
+              <small>
+                {billing.dueDate ? `Due ${fullDay(billing.dueDate)}` : `For ${monthName(paying)}`}
+              </small>
             </p>
-            {after.length > 0 && (
-              <p className="subscription__more" role="note">
-                {after.length + 1} months are unpaid. Pay {money(billing.fee)} once for each month:
-                after this one, scan and pay again for {after.map(monthName).join(', ')}.
-              </p>
-            )}
             <ol>
               <li>Open GCash and scan the QR. The amount is {money(billing.fee)}.</li>
               <li>Send the payment.</li>
@@ -200,7 +202,11 @@ export function SubscriptionPanel() {
               {billing.payments.map((payment) => (
                 <tr key={payment.id}>
                   <td>{new Date(payment.submittedAt).toLocaleDateString('en-PH')}</td>
-                  <td>{monthName(payment.firstMonth)}</td>
+                  <td>
+                    {payment.periodStart && payment.periodEnd
+                      ? period(payment.periodStart, payment.periodEnd)
+                      : monthName(payment.firstMonth)}
+                  </td>
                   <td>{payment.reference}</td>
                   <td>{money(payment.amount)}</td>
                   <td>
@@ -261,29 +267,24 @@ export function SubscriptionNotice() {
     : '';
   const ranOutNow = ranOutMonth !== '' && oldest === ranOutMonth;
   const fee = money(billing.fee);
-  const count = billing.unpaidMonths.length;
-  const several = count > 1 ? ` ${count} months unpaid: pay ${fee} once for each month.` : '';
+  const dueOn = billing.dueDate ? dayName(billing.dueDate) : '';
   let tone = 'is-soon';
   let title = 'Subscription due soon';
   let text = '';
   if (billing.status === 'upcoming') {
-    text = `Reminder: the ${fee} subscription for ${monthName(oldest)} is due on ${dayName(
-      billing.dueDate ?? `${oldest}-01`,
-    )}. Pay early to keep new products filling in by themselves when scanned.`;
+    text = `Reminder: the ${fee} subscription is due on ${dueOn}. Pay early to keep new products filling in by themselves when scanned.`;
   } else if (billing.status === 'due') {
     tone = 'is-due';
     title = ranOutNow ? `Your ${scans.total} free scans are used up` : 'Subscription due now';
     text =
       (ranOutNow ? `Pay ${fee} to keep auto-fill for new products. ` : '') +
-      `The ${fee} subscription for ${monthName(oldest)} is due. Pay by ${lastDay(
+      `The ${fee} subscription was due on ${dueOn}. Pay by ${lastDay(
         billing.pauseDate ?? '',
-      )}: auto-fill for new products pauses on ${dayName(billing.pauseDate ?? '')}. Scanning and selling still work.${several}`;
+      )}: auto-fill for new products pauses on ${dayName(billing.pauseDate ?? '')}. Scanning and selling still work.`;
   } else {
     tone = 'is-late';
     title = 'Auto-fill for new products is paused';
-    text = `The subscription for ${monthName(
-      oldest,
-    )} is not paid, so scanning a new product no longer fills in its details: type them in yourself. Scanning, searching and selling still work.${several}`;
+    text = `The subscription due on ${dueOn} is not paid, so scanning a new product no longer fills in its details: type them in yourself. Scanning, searching and selling still work.`;
   }
   return (
     <div className={`subscription-notice ${tone}`} role={tone === 'is-late' ? 'alert' : 'status'}>

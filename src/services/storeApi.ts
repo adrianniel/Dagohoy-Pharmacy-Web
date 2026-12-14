@@ -428,11 +428,11 @@ export type ApiBilling = {
   freeScans: { total: number; used: number; left: number; ranOutAt: string | null };
   fee: number;
   startMonth: string | null;
-  months: Array<{ month: string; state: 'paid' | 'pending' | 'unpaid' }>;
+  /** The month of the next payment, while it can be paid (empty otherwise). */
   unpaidMonths: string[];
-  paidThrough: string | null;
-  /** Day of the month each payment is due (older servers leave it out: the 1st). */
-  dueDay?: number;
+  /** The day the last confirmed payment's month ends. */
+  paidUntil: string | null;
+  /** When the next payment is due: a month after the last one, which moves when paid late. */
   dueDate: string | null;
   pauseDate: string | null;
   lookupActive: boolean;
@@ -447,6 +447,9 @@ export type ApiBilling = {
     submittedAt: string;
     submittedBy: string;
     decidedAt: string | null;
+    /** The month this payment covers (end exclusive); null when rejected. */
+    periodStart: string | null;
+    periodEnd: string | null;
   }>;
 };
 
