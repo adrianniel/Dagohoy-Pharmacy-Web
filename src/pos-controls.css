@@ -4708,6 +4708,164 @@
   }
 }
 
+/* Phones: less padding, smaller price, every card full width. */
+@media (max-width: 640px) {
+  .subscription {
+    gap: 12px;
+  }
+
+  .subscription__plan,
+  .subscription__pay,
+  .subscription__history,
+  .subscription__about {
+    padding: 14px;
+  }
+
+  .subscription__plan {
+    gap: 8px;
+  }
+
+  .subscription__plan strong {
+    font-size: 1.3rem;
+  }
+
+  .subscription__plan strong small {
+    display: block;
+    margin-top: 2px;
+  }
+
+  .subscription__plan em {
+    white-space: normal;
+  }
+
+  .subscription__about li {
+    font-size: 0.86rem;
+  }
+
+  .subscription__about a {
+    overflow-wrap: anywhere;
+  }
+
+  .subscription__pay {
+    gap: 16px;
+  }
+
+  .subscription__pay .cashier-primary-action {
+    width: 100%;
+  }
+}
+
+.subscription__muted {
+  color: #8a9a90;
+  font-size: 0.8rem;
+}
+
+.subscription__receipt-button {
+  white-space: nowrap;
+}
+
+/* Subscription receipt, drawn off screen at A4 width and saved as a PDF. */
+.subscription-receipt {
+  margin: 40px;
+  padding: 36px 40px;
+  border: 2px solid #13322a;
+  border-radius: 12px;
+  color: #13322a;
+  font-family: inherit;
+}
+
+.subscription-receipt header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #cfd8d2;
+}
+
+.subscription-receipt h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.subscription-receipt header p {
+  margin: 4px 0 0;
+  color: #5d7367;
+}
+
+.subscription-receipt__number {
+  text-align: right;
+}
+
+.subscription-receipt__number span {
+  display: block;
+  color: #5d7367;
+  font-size: 0.8rem;
+}
+
+.subscription-receipt__number strong {
+  font-size: 1.1rem;
+}
+
+.subscription-receipt__paid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #e8f5ee;
+}
+
+.subscription-receipt__paid span {
+  padding: 4px 14px;
+  border: 2px solid #1a7f55;
+  border-radius: 6px;
+  color: #1a7f55;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.subscription-receipt__paid strong {
+  font-size: 1.6rem;
+}
+
+.subscription-receipt dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.subscription-receipt dl div {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 16px;
+}
+
+.subscription-receipt dt {
+  color: #5d7367;
+}
+
+.subscription-receipt dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.subscription-receipt footer {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid #cfd8d2;
+}
+
+.subscription-receipt footer p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+
+.subscription-receipt footer small {
+  color: #5d7367;
+}
+
 .subscription-page {
   display: block;
 }

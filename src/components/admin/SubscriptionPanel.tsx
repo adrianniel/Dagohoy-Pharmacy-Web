@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { notifyBillingChanged, useBilling } from '../../services/useBilling';
 import { API_BASE_URL } from '../../services/apiClient';
@@ -7,6 +8,8 @@ import { ErrorState } from '../ErrorState';
 import { LoadingState } from '../LoadingState';
 import { useToast } from '../toast';
 import { developerProfile } from '../landing/content';
+import { downloadPdf } from '../../lib/pdf';
+import { readStore } from '../../data/storeInfo';
 
 /*
  * The owner's monthly Scanner API subscription: it only pays for auto-filling a new product's
@@ -188,7 +191,7 @@ export function SubscriptionPanel() {
         {billing.payments.length === 0 ? (
           <p className="register-empty">No payments yet.</p>
         ) : (
-          <table className="stock-index__table">
+          <table className="stock-index__table cashier-table subscription__table">
             <thead>
               <tr>
                 <th>Sent</th>
@@ -196,6 +199,7 @@ export function SubscriptionPanel() {
                 <th>Reference</th>
                 <th>Amount</th>
                 <th>Status</th>
+                <th>Receipt</th>
               </tr>
             </thead>
             <tbody>
@@ -214,14 +218,22 @@ export function SubscriptionPanel() {
                       {PAYMENT_STATUS[payment.status]}
                     </span>
                   </td>
+                  <td>
+                    {payment.status === 'confirmed' ? (
+                      <ReceiptButton payment={payment} />
+                    ) : (
+                      <span className="subscription__muted">After confirmation</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         <p className="register-empty">
-          This is a payment record for the system subscription, not a BIR receipt. A payment marked
-          "Not found" did not arrive with that reference: check the number and send it again.
+          A confirmed payment has a receipt (PDF) from the developer for the system subscription. A
+          payment marked "Not found" did not arrive with that reference: check the number and send
+          it again.
         </p>
       </section>
     </div>
@@ -336,5 +348,108 @@ function FreeScans({ billing }: { billing: ApiBilling }) {
       </div>
       <small>{used} used</small>
     </section>
+  );
+}
+
+type Payment = ApiBilling['payments'][number];
+
+/** Saves the receipt of a confirmed subscription payment as a PDF. */
+function ReceiptButton({ payment }: { payment: Payment }) {
+  const [saving, setSaving] = useState(false);
+  const copy = useRef<HTMLDivElement>(null);
+  const number = `SUB-${String(payment.id).padStart(5, '0')}`;
+
+  useEffect(() => {
+    if (!saving) return;
+    const timer = window.setTimeout(() => {
+      if (!copy.current) return setSaving(false);
+      downloadPdf(copy.current, `Subscription receipt ${number}`)
+        .catch(() => window.alert('The PDF could not be made. Please try again.'))
+        .finally(() => setSaving(false));
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [saving, number]);
+
+  return (
+    <>
+      <button
+        className="cashier-view-button subscription__receipt-button"
+        type="button"
+        onClick={() => setSaving(true)}
+        disabled={saving}
+      >
+        {saving ? 'Saving…' : 'Receipt (PDF)'}
+      </button>
+      {saving &&
+        createPortal(
+          <div className="pdf-render-root" ref={copy} aria-hidden="true">
+            <SubscriptionReceipt payment={payment} number={number} />
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/** The receipt itself: who paid whom, how much, for which month, and the GCash reference. */
+function SubscriptionReceipt({ payment, number }: { payment: Payment; number: string }) {
+  const store = readStore();
+  const contacts = developerProfile.contacts
+    .filter((contact) => contact.label === 'Phone' || contact.label === 'Email')
+    .map((contact) => contact.value)
+    .join(' · ');
+  const when = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' });
+  const rows: Array<[string, string]> = [
+    ['Received from', store.name],
+    ['Amount', money(payment.amount)],
+    ['For', 'Scanner API subscription: auto-fill details for new products'],
+    [
+      'Covers',
+      payment.periodStart && payment.periodEnd
+        ? period(payment.periodStart, payment.periodEnd)
+        : monthName(payment.firstMonth),
+    ],
+    ['Paid by GCash on', when(payment.submittedAt)],
+    ['GCash reference', payment.reference],
+    ['Sent by', payment.submittedBy],
+    ['Confirmed on', payment.decidedAt ? when(payment.decidedAt) : '—'],
+  ];
+  return (
+    <article className="subscription-receipt">
+      <header>
+        <div>
+          <h1>Acknowledgement Receipt</h1>
+          <p>System subscription payment</p>
+        </div>
+        <div className="subscription-receipt__number">
+          <span>Receipt no.</span>
+          <strong>{number}</strong>
+        </div>
+      </header>
+      <section className="subscription-receipt__paid">
+        <span>PAID</span>
+        <strong>{money(payment.amount)}</strong>
+      </section>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <footer>
+        <p>
+          Received by <b>{developerProfile.name}</b>, {developerProfile.role}
+          <br />
+          {contacts}
+        </p>
+        <small>
+          This acknowledges payment for the system subscription. It is not a BIR official receipt
+          and is not for the pharmacy's sales.
+        </small>
+      </footer>
+    </article>
   );
 }
